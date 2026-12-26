@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { tap } from 'rxjs';
+import { catchError, defer, tap, throwError } from 'rxjs';
 import { API_URL } from '../auth/auth.service';
 import { Application, ApplicationStatus, NewApplication } from './application.model';
 
@@ -10,6 +10,16 @@ export class ApplicationsService {
   private readonly url = `${API_URL}/applications`;
   private readonly state = signal<Application[]>([]);
 
+  readonly query = signal('');
+
+  private readonly filtered = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    if (!q) return this.state();
+    return this.state().filter(
+      (i) => i.company.toLowerCase().includes(q) || i.position.toLowerCase().includes(q),
+    );
+  });
+
   readonly byStatus = computed(() => {
     const groups: Record<ApplicationStatus, Application[]> = {
       applied: [],
@@ -17,7 +27,7 @@ export class ApplicationsService {
       offer: [],
       rejected: [],
     };
-    for (const item of this.state()) {
+    for (const item of this.filtered()) {
       groups[item.status].push(item);
     }
     return groups;
@@ -34,16 +44,29 @@ export class ApplicationsService {
   }
 
   changeStatus(id: number, status: ApplicationStatus) {
-    return this.http.patch<Application>(`${this.url}/${id}`, { status }).pipe(
-      tap((updated) =>
-        this.state.update((items) => items.map((i) => (i.id === updated.id ? updated : i))),
-      ),
-    );
+    return defer(() => {
+      const previous = this.state().find((i) => i.id === id)?.status;
+      this.setStatus(id, status);
+
+      return this.http.patch<Application>(`${this.url}/${id}`, { status }).pipe(
+        tap((updated) =>
+          this.state.update((items) => items.map((i) => (i.id === updated.id ? updated : i))),
+        ),
+        catchError((err) => {
+          if (previous) this.setStatus(id, previous);
+          return throwError(() => err);
+        }),
+      );
+    });
   }
 
   remove(id: number) {
     return this.http
       .delete<void>(`${this.url}/${id}`)
       .pipe(tap(() => this.state.update((items) => items.filter((i) => i.id !== id))));
+  }
+
+  private setStatus(id: number, status: ApplicationStatus) {
+    this.state.update((items) => items.map((i) => (i.id === id ? { ...i, status } : i)));
   }
 }
