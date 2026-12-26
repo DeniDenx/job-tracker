@@ -2,8 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { tap } from 'rxjs';
+import { environment } from '../../environments/environment';
 
-export const API_URL = 'http://localhost:3000';
+
+export const API_URL = environment.apiUrl;
 const TOKEN_KEY = 'access_token';
 
 interface TokenResponse {

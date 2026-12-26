@@ -13,8 +13,9 @@ import { AuthModule } from './auth/auth.module.js';
       useFactory: (config: ConfigService) => ({
         type: 'postgres',
         url: config.getOrThrow<string>('DATABASE_URL'),
+        ssl: config.get('DATABASE_SSL') === 'true' ? { rejectUnauthorized: false } : false,
         autoLoadEntities: true,
-        synchronize: true, // только для разработки
+        synchronize: config.get('DB_SYNCHRONIZE') === 'true',
       }),
     }),
     ApplicationsModule,
