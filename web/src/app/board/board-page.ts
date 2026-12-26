@@ -3,94 +3,139 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
 import { ApplicationCard } from './application-card';
 import { ApplicationForm } from './application-form';
-import { ApplicationStatus, NewApplication, STATUSES, STATUS_LABELS } from './application.model';
+import {
+  Application, ApplicationInput, ApplicationStatus, STATUSES, STATUS_LABELS,
+} from './application.model';
 import { ApplicationsService } from './applications.service';
 
 @Component({
   selector: 'app-board-page',
-  imports: [
-    ApplicationCard,
-    ApplicationForm,
-    CdkDropListGroup,
-    CdkDropList,
-    CdkDrag,
-    CdkDragHandle,
-  ],
+  imports: [ApplicationCard, ApplicationForm, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle],
   template: `
-    <header class="top">
-      <h1>Мои отклики</h1>
-      <div class="top-actions">
-        <button type="button" class="primary" (click)="showForm.set(true)">+ Новый отклик</button>
-        <button type="button" (click)="auth.logout()">Выйти</button>
-      </div>
+    <header class="appbar">
+      <div class="brand"><span class="logo" aria-hidden="true"></span>Job Tracker</div>
+      <button type="button" class="btn btn-sm" (click)="auth.logout()">Выйти</button>
     </header>
 
-    <input
-      type="search"
-      class="search"
-      aria-label="Поиск по компании или должности"
-      placeholder="Поиск по компании или должности"
-      [value]="service.query()"
-      (input)="onSearch($event)"
-    />
+    <main class="page">
+      <div class="title-row">
+        <div>
+          <h1>Мои отклики</h1>
+          <p class="sub">Всего: {{ service.total() }}</p>
+        </div>
+        <button type="button" class="btn btn-primary" (click)="openCreate()">+ Новый отклик</button>
+      </div>
 
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
+      <input
+        type="search"
+        class="input search"
+        aria-label="Поиск по компании или должности"
+        placeholder="Поиск по компании или должности"
+        [value]="service.query()"
+        (input)="onSearch($event)"
+      />
 
-    @if (showForm()) {
-      <app-application-form (submitted)="create($event)" (cancelled)="showForm.set(false)" />
-    }
-
-    <div class="board" cdkDropListGroup>
-      @for (status of statuses; track status) {
-        <section
-          class="col"
-          [attr.aria-label]="labels[status]"
-          cdkDropList
-          cdkDropListSortingDisabled
-          [cdkDropListData]="status"
-          (cdkDropListDropped)="onDrop($event, status)"
-        >
-          <div class="ch">
-            <span>{{ labels[status] }}</span>
-            <span class="cnt">{{ service.byStatus()[status].length }}</span>
-          </div>
-          @for (item of service.byStatus()[status]; track item.id) {
-            <div cdkDrag [cdkDragData]="item.id">
-              <span cdkDragHandle class="handle" aria-hidden="true">⠿</span>
-              <app-application-card
-                [application]="item"
-                (statusChange)="changeStatus(item.id, $event)"
-                (remove)="remove(item.id)"
-              />
-            </div>
-          } @empty {
-            <p class="empty">Пока пусто</p>
-          }
-        </section>
+      @if (error()) {
+        <p class="alert" role="alert">{{ error() }}</p>
       }
-    </div>
+
+      @if (showForm()) {
+        <app-application-form (submitted)="create($event)" (cancelled)="showForm.set(false)" />
+      }
+      @if (editing(); as item) {
+        <app-application-form
+          [initial]="item"
+          (submitted)="update(item.id, $event)"
+          (cancelled)="editing.set(null)"
+        />
+      }
+
+      <div class="board" cdkDropListGroup>
+        @for (status of statuses; track status) {
+          <section
+            class="col"
+            [attr.aria-label]="labels[status]"
+            cdkDropList
+            cdkDropListSortingDisabled
+            [cdkDropListData]="status"
+            (cdkDropListDropped)="onDrop($event, status)"
+          >
+            <div class="ch">
+              <span><i class="dot" [attr.data-status]="status"></i>{{ labels[status] }}</span>
+              <span class="cnt">{{ service.byStatus()[status].length }}</span>
+            </div>
+            @for (item of service.byStatus()[status]; track item.id) {
+              <div cdkDrag [cdkDragData]="item.id">
+                <span cdkDragHandle class="handle" aria-hidden="true">⠿</span>
+                <app-application-card
+                  [application]="item"
+                  (statusChange)="changeStatus(item.id, $event)"
+                  (edit)="startEdit(item)"
+                  (remove)="remove(item.id)"
+                />
+              </div>
+            } @empty {
+              <p class="empty">Пока пусто</p>
+            }
+          </section>
+        }
+      </div>
+    </main>
   `,
   styles: `
-    :host { display: block; padding: 28px 40px 40px; }
-    .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
-    h1 { margin: 0; font-size: 28px; }
-    .top-actions { display: flex; gap: 8px; }
-    button { height: 40px; padding: 0 16px; font: inherit; cursor: pointer; }
-    .primary { border: 0; border-radius: 8px; background: #2f5bea; color: #fff; font-weight: 600; }
-    .search { width: 320px; max-width: 100%; height: 40px; padding: 0 12px; margin-bottom: 20px;
-      border: 1px solid #c9cfd9; border-radius: 8px; font: inherit; }
-    .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; align-items: start; }
-    .col { background: #edeff3; border-radius: 12px; padding: 12px; min-height: 120px;
-      display: flex; flex-direction: column; gap: 12px; }
-    .ch { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; padding: 4px 4px 0; }
-    .cnt { background: #fff; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
-    .empty { margin: 0; padding: 8px 4px; font-size: 13px; color: #5b6472; }
-    .handle { display: block; text-align: center; cursor: grab; color: #5b6472; font-size: 14px;
-      line-height: 14px; padding: 2px 0 4px; user-select: none; }
+    :host { display: block; }
+
+    .appbar {
+      position: sticky; top: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 60px; padding: 0 40px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+
+    .page { max-width: 1440px; margin: 0 auto; padding: 28px 40px 48px; }
+    .title-row {
+      display: flex; align-items: flex-end; justify-content: space-between;
+      flex-wrap: wrap; gap: 16px; margin-bottom: 20px;
+    }
+    h1 { font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+    .sub { margin-top: 4px; font-size: 14px; color: var(--muted); }
+    .search { max-width: 340px; margin-bottom: 20px; }
+    .alert { margin-bottom: 16px; }
+
+    .board {
+      display: grid; align-items: start; gap: 20px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+    .col {
+      display: flex; flex-direction: column; gap: 12px; min-height: 120px;
+      padding: 12px; border-radius: var(--radius-lg); background: var(--surface-muted);
+    }
+    .ch {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 4px 0; font-size: 14px; font-weight: 600;
+    }
+    .cnt {
+      min-width: 24px; padding: 2px 8px; border-radius: 999px; text-align: center;
+      background: var(--surface); font-size: 12px; font-weight: 600; color: #3a4250;
+    }
+    .empty { padding: 8px 4px; font-size: 13px; color: var(--muted); }
+
+    .dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #8a93a1; }
+    .dot[data-status='applied'] { background: #2f5bea; }
+    .dot[data-status='interview'] { background: #c98a00; }
+    .dot[data-status='offer'] { background: #1e8a4c; }
+    .dot[data-status='rejected'] { background: #8a93a1; }
+
+    .handle {
+      display: block; padding: 0 0 4px; text-align: center;
+      font-size: 14px; line-height: 14px; color: #6b7482; cursor: grab; user-select: none;
+    }
     .handle:active { cursor: grabbing; }
-    .error { color: #b3261e; }
+
+    @media (max-width: 640px) {
+      .appbar { padding: 0 16px; }
+      .page { padding: 20px 16px 40px; }
+    }
   `,
 })
 export class BoardPage implements OnInit {
@@ -100,6 +145,7 @@ export class BoardPage implements OnInit {
   protected readonly statuses = STATUSES;
   protected readonly labels = STATUS_LABELS;
   protected readonly showForm = signal(false);
+  protected readonly editing = signal<Application | null>(null);
   protected readonly error = signal<string | null>(null);
 
   ngOnInit() {
@@ -117,11 +163,29 @@ export class BoardPage implements OnInit {
     this.changeStatus(event.item.data, target);
   }
 
-  create(dto: NewApplication) {
+  openCreate() {
+    this.editing.set(null);
+    this.showForm.set(true);
+  }
+
+  startEdit(item: Application) {
+    this.showForm.set(false);
+    this.editing.set(item);
+  }
+
+  create(dto: ApplicationInput) {
     this.error.set(null);
     this.service.create(dto).subscribe({
       next: () => this.showForm.set(false),
       error: () => this.error.set('Не удалось сохранить отклик'),
+    });
+  }
+
+  update(id: number, dto: ApplicationInput) {
+    this.error.set(null);
+    this.service.update(id, dto).subscribe({
+      next: () => this.editing.set(null),
+      error: () => this.error.set('Не удалось сохранить изменения'),
     });
   }
 

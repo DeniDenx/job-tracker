@@ -10,38 +10,47 @@ type Mode = 'login' | 'register';
   selector: 'app-login-page',
   imports: [ReactiveFormsModule],
   template: `
-    <form class="auth" [formGroup]="form" (ngSubmit)="submit()">
-      <h1>{{ mode() === 'login' ? 'Вход' : 'Регистрация' }}</h1>
+    <main class="wrap">
+      <form class="auth" [formGroup]="form" (ngSubmit)="submit()">
+        <div class="brand"><span class="logo" aria-hidden="true"></span>Job Tracker</div>
+        <h1>{{ mode() === 'login' ? 'Вход' : 'Регистрация' }}</h1>
 
-      <label for="email">Email</label>
-      <input id="email" type="email" formControlName="email" autocomplete="email" />
+        <div class="field">
+          <label class="label" for="email">Email</label>
+          <input id="email" class="input" type="email" formControlName="email" autocomplete="email" />
+        </div>
 
-      <label for="password">Пароль</label>
-      <input
-        id="password"
-        type="password"
-        formControlName="password"
-        [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
-      />
+        <div class="field">
+          <label class="label" for="password">Пароль</label>
+          <input
+            id="password"
+            class="input"
+            type="password"
+            formControlName="password"
+            [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+          />
+        </div>
 
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
+        @if (error()) {
+          <p class="alert" role="alert">{{ error() }}</p>
+        }
 
-      <button type="submit" [disabled]="form.invalid || loading()">
-        {{ mode() === 'login' ? 'Войти' : 'Зарегистрироваться' }}
-      </button>
-      <button type="button" class="link" (click)="toggleMode()">
-        {{ mode() === 'login' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти' }}
-      </button>
-    </form>
+        <button type="submit" class="btn btn-primary" [disabled]="form.invalid || loading()">
+          {{ mode() === 'login' ? 'Войти' : 'Зарегистрироваться' }}
+        </button>
+        <button type="button" class="btn btn-link" (click)="toggleMode()">
+          {{ mode() === 'login' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти' }}
+        </button>
+      </form>
+    </main>
   `,
   styles: `
-    .auth { display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 80px auto; }
-    input { height: 40px; padding: 0 12px; font: inherit; }
-    button { height: 40px; font: inherit; cursor: pointer; }
-    .link { border: 0; background: none; color: #2f5bea; }
-    .error { color: #b3261e; margin: 0; }
+    .wrap { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+    .auth {
+      display: flex; flex-direction: column; gap: 16px; width: min(380px, 100%); padding: 28px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    }
+    h1 { font-size: 22px; font-weight: 700; }
   `,
 })
 export class LoginPage {

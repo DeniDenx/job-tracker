@@ -2,13 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { catchError, defer, tap, throwError } from 'rxjs';
 import { API_URL } from '../auth/auth.service';
-import { Application, ApplicationStatus, NewApplication } from './application.model';
+import { Application, ApplicationInput, ApplicationStatus } from './application.model';
 
 @Injectable({ providedIn: 'root' })
 export class ApplicationsService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_URL}/applications`;
   private readonly state = signal<Application[]>([]);
+  readonly total = computed(() => this.state().length);
 
   readonly query = signal('');
 
@@ -37,10 +38,20 @@ export class ApplicationsService {
     return this.http.get<Application[]>(this.url).pipe(tap((items) => this.state.set(items)));
   }
 
-  create(dto: NewApplication) {
+  create(dto: ApplicationInput) {
     return this.http
       .post<Application>(this.url, dto)
       .pipe(tap((created) => this.state.update((items) => [created, ...items])));
+  }
+
+  update(id: number, dto: ApplicationInput) {
+    return this.http
+      .patch<Application>(`${this.url}/${id}`, dto)
+      .pipe(
+        tap((updated) =>
+          this.state.update((items) => items.map((i) => (i.id === updated.id ? updated : i))),
+        ),
+      );
   }
 
   changeStatus(id: number, status: ApplicationStatus) {

@@ -25,3 +25,11 @@ export interface NewApplication {
   url?: string;
   salary?: string;
 }
+
+export interface ApplicationInput {
+  company: string;
+  position: string;
+  salary: string | null;
+  url: string | null;
+  notes: string | null;
+}
